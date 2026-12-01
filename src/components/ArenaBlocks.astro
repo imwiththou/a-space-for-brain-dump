@@ -1,0 +1,78 @@
+---
+const username = 'imwiththou';
+---
+
+<section class="arena" aria-labelledby="arena-heading" data-arena-user={username}>
+  <div class="arena-heading">
+    <h2 id="arena-heading">Recently on Are.na</h2>
+    <a href={`https://www.are.na/${username}`}>View profile <span aria-hidden="true">↗</span></a>
+  </div>
+  <p class="arena-status" role="status">Loading recent blocks…</p>
+  <div class="arena-blocks"></div>
+  <noscript><style>.arena-status { display: none; }</style><p>Visit my <a href={`https://www.are.na/${username}`}>Are.na profile</a> to see my recent blocks.</p></noscript>
+</section>
+
+<script>
+  type ArenaBlock = {
+    id: number;
+    type: string;
+    title: string | null;
+    content?: { plain?: string } | null;
+    description?: { plain?: string } | null;
+    image?: { src?: string; alt_text?: string | null; small?: { src?: string } } | null;
+    embed?: { thumbnail_url?: string | null } | null;
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-arena-user]').forEach(async (section) => {
+    const status = section.querySelector<HTMLElement>('.arena-status');
+    const grid = section.querySelector<HTMLElement>('.arena-blocks');
+    const username = section.dataset.arenaUser;
+    if (!status || !grid || !username) return;
+
+    try {
+      // Astro's local server does not run Vercel Functions.
+      const url = import.meta.env.DEV
+        ? new URL(`https://api.are.na/v3/users/${encodeURIComponent(username)}/contents?per=5&type=Block&sort=created_at_desc`)
+        : new URL('/api/arena', window.location.origin);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Could not load Are.na blocks');
+      const result: { data?: ArenaBlock[] } = await response.json();
+      if (!Array.isArray(result.data)) throw new Error('Unexpected Are.na response');
+      if (result.data.length === 0) {
+        status.textContent = 'No public blocks to show just yet.';
+        return;
+      }
+
+      for (const block of result.data.slice(0, 5)) {
+        const link = document.createElement('a');
+        link.className = 'arena-block';
+        link.href = `https://www.are.na/block/${encodeURIComponent(block.id)}`;
+
+        const preview = document.createElement('div');
+        preview.className = 'arena-preview';
+        const imageUrl = block.image?.small?.src || block.image?.src || block.embed?.thumbnail_url;
+        if (imageUrl) {
+          const image = document.createElement('img');
+          image.src = imageUrl;
+          image.alt = block.image?.alt_text || '';
+          image.loading = 'lazy';
+          image.addEventListener('error', () => { image.remove(); });
+          preview.append(image);
+        } else {
+          const excerpt = document.createElement('span');
+          excerpt.textContent = block.content?.plain || block.description?.plain || block.title || block.type;
+          preview.append(excerpt);
+        }
+
+        const title = document.createElement('span');
+        title.className = 'arena-block-title';
+        title.textContent = block.title || (block.type === 'Text' ? 'Text block' : `${block.type} block`);
+        link.append(preview, title);
+        grid.append(link);
+      }
+      status.remove();
+    } catch {
+      status.textContent = 'Recent blocks are unavailable right now. You can still visit my profile.';
+    }
+  });
+</script>
