@@ -8,7 +8,11 @@ const username = 'imwiththou';
     <a href={`https://www.are.na/${username}`}>View profile <span aria-hidden="true">↗</span></a>
   </div>
   <p class="arena-status" role="status">Loading recent blocks…</p>
-  <div class="arena-blocks"></div>
+  <div id="arena-blocks" class="arena-blocks" role="region" aria-label="Recent Are.na blocks" tabindex="0"></div>
+  <div class="arena-controls" hidden>
+    <button type="button" class="arena-previous" aria-label="Previous Are.na blocks" aria-controls="arena-blocks">←</button>
+    <button type="button" class="arena-next" aria-label="Next Are.na blocks" aria-controls="arena-blocks">→</button>
+  </div>
   <noscript><style>.arena-status { display: none; }</style><p>Visit my <a href={`https://www.are.na/${username}`}>Are.na profile</a> to see my recent blocks.</p></noscript>
 </section>
 
@@ -26,13 +30,16 @@ const username = 'imwiththou';
   document.querySelectorAll<HTMLElement>('[data-arena-user]').forEach(async (section) => {
     const status = section.querySelector<HTMLElement>('.arena-status');
     const grid = section.querySelector<HTMLElement>('.arena-blocks');
+    const controls = section.querySelector<HTMLElement>('.arena-controls');
+    const previous = section.querySelector<HTMLButtonElement>('.arena-previous');
+    const next = section.querySelector<HTMLButtonElement>('.arena-next');
     const username = section.dataset.arenaUser;
-    if (!status || !grid || !username) return;
+    if (!status || !grid || !controls || !previous || !next || !username) return;
 
     try {
       // Astro's local server does not run Vercel Functions.
       const url = import.meta.env.DEV
-        ? new URL(`https://api.are.na/v3/users/${encodeURIComponent(username)}/contents?per=5&type=Block&sort=created_at_desc`)
+        ? new URL(`https://api.are.na/v3/users/${encodeURIComponent(username)}/contents?per=12&type=Block&sort=created_at_desc`)
         : new URL('/api/arena', window.location.origin);
       const response = await fetch(url);
       if (!response.ok) throw new Error('Could not load Are.na blocks');
@@ -43,14 +50,15 @@ const username = 'imwiththou';
         return;
       }
 
-      for (const block of result.data.slice(0, 5)) {
+      for (const block of result.data.slice(0, 12)) {
         const link = document.createElement('a');
         link.className = 'arena-block';
         link.href = `https://www.are.na/block/${encodeURIComponent(block.id)}`;
 
         const preview = document.createElement('div');
         preview.className = 'arena-preview';
-        const imageUrl = block.image?.small?.src || block.image?.src || block.embed?.thumbnail_url;
+        // Text blocks should always show their words, even if a preview image exists.
+        const imageUrl = block.type === 'Text' ? null : block.image?.small?.src || block.image?.src || block.embed?.thumbnail_url;
         if (imageUrl) {
           const image = document.createElement('img');
           image.src = imageUrl;
@@ -71,6 +79,18 @@ const username = 'imwiththou';
         grid.append(link);
       }
       status.remove();
+
+      const updateControls = () => {
+        const maxScroll = grid.scrollWidth - grid.clientWidth;
+        controls.hidden = maxScroll <= 1;
+        previous.disabled = grid.scrollLeft <= 1;
+        next.disabled = grid.scrollLeft >= maxScroll - 1;
+      };
+      previous.addEventListener('click', () => grid.scrollBy({ left: -grid.clientWidth }));
+      next.addEventListener('click', () => grid.scrollBy({ left: grid.clientWidth }));
+      grid.addEventListener('scroll', updateControls, { passive: true });
+      new ResizeObserver(updateControls).observe(grid);
+      updateControls();
     } catch {
       status.textContent = 'Recent blocks are unavailable right now. You can still visit my profile.';
     }
