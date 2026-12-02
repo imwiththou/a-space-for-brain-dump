@@ -249,6 +249,23 @@ iframe {
   height: 100%;
 }
 
+iframe.stats-embed {
+  position: static;
+  width: 100%;
+  max-width: 760px;
+  height: 160px;
+  background: transparent;
+  /* Match the embed's #f8f8f8 background to the site's white background. */
+  filter: contrast(1.07);
+}
+
+@media (prefers-color-scheme: dark) {
+  iframe.stats-embed {
+    /* Match the embed's #161616 background to the site's black background. */
+    filter: contrast(1.21);
+  }
+}
+
 .figure-container {
   width: 100%; /* Make the container take the full width */
   max-width: var(--body-content-width); /* Ensure it doesn't exceed the body content width */
