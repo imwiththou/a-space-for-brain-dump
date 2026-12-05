@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
 import { execSync } from "child_process";
-import { BskyAgent } from "@atproto/api";
+import { BskyAgent, RichText } from "@atproto/api";
 
 const POSTS_DIR = "content/posts";
 const SITE_URL = "https://blog.imwiththou.com";
@@ -37,6 +37,20 @@ for (const file of diff) {
   const title = data.title ?? slug.replace(/-/g, " ");
   const text = `📝 New blog post: ${title} ${url}`;
 
-  await agent.post({ text });
+  const richText = new RichText({ text });
+  await richText.detectFacets(agent);
+
+  await agent.post({
+    text: richText.text,
+    facets: richText.facets,
+    embed: {
+      $type: "app.bsky.embed.external",
+      external: {
+        uri: url,
+        title,
+        description: data.description ?? `Read "${title}" on my blog.`,
+      },
+    },
+  });
   console.log(`Posted to Bluesky: ${title}`);
 }
